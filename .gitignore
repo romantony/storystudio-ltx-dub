@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+*.safetensors
+*.mp4
+test/outputs/
+.claude/settings.local.json

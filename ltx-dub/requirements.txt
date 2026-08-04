@@ -1,0 +1,8 @@
+# NOTE: torch, ltx-core, and ltx-pipelines are installed inside the Dockerfile via
+# `uv sync --frozen` against Lightricks/LTX-2's own lockfile — do not pin them here,
+# it would fight the versions the model was validated against.
+#
+# This file only covers what the RunPod handler layer adds on top.
+runpod
+boto3
+huggingface_hub
