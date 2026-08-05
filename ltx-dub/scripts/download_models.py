@@ -29,9 +29,13 @@ LoRA download will fail with a 401.
 """
 
 import argparse
+import os
+import sys
 from pathlib import Path
 
 from huggingface_hub import hf_hub_download
+
+HF_TOKEN = os.environ.get("HF_TOKEN")
 
 GEMMA_REPO = "Lightricks/LTX-2"
 CHECKPOINT_REPO = "Lightricks/LTX-2.3-fp8"
@@ -56,24 +60,38 @@ GEMMA_FILES = [
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--target", default="/runpod-volume")
+    parser.add_argument("--hf-token", default=HF_TOKEN, help="Defaults to the HF_TOKEN env var")
     args = parser.parse_args()
     target = Path(args.target)
     target.mkdir(parents=True, exist_ok=True)
 
+    if not args.hf_token:
+        print(
+            "ERROR: no HF token given. The Dub-It IC-LoRA repo is gated — accept its terms at "
+            "https://huggingface.co/Lightricks/LTX-2.3-22b-IC-LoRA-DubIt, then set HF_TOKEN "
+            "or pass --hf-token.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
     print("Downloading distilled fp8 checkpoint (22B, ~29.5GB)...")
-    hf_hub_download(CHECKPOINT_REPO, "ltx-2.3-22b-distilled-fp8.safetensors", local_dir=target)
+    hf_hub_download(CHECKPOINT_REPO, "ltx-2.3-22b-distilled-fp8.safetensors", local_dir=target, token=args.hf_token)
 
     print("Downloading spatial upscaler (~1GB)...")
-    hf_hub_download(UPSCALER_REPO, "ltx-2.3-spatial-upscaler-x2-1.1.safetensors", local_dir=target)
+    hf_hub_download(
+        UPSCALER_REPO, "ltx-2.3-spatial-upscaler-x2-1.1.safetensors", local_dir=target, token=args.hf_token
+    )
 
     print("Downloading Gemma-3-12B text encoder + tokenizer (~49GB)...")
     gemma_dir = target / "gemma-3-12b"
     gemma_dir.mkdir(exist_ok=True)
     for filename in GEMMA_FILES:
-        hf_hub_download(GEMMA_REPO, filename, local_dir=gemma_dir)
+        hf_hub_download(GEMMA_REPO, filename, local_dir=gemma_dir, token=args.hf_token)
 
     print("Downloading Dub-It IC-LoRA (~2.5GB)...")
-    lora_file = hf_hub_download(DUBIT_LORA_REPO, "ltx-2.3-22b-ic-lora-dubit-0.9.safetensors", local_dir=target)
+    lora_file = hf_hub_download(
+        DUBIT_LORA_REPO, "ltx-2.3-22b-ic-lora-dubit-0.9.safetensors", local_dir=target, token=args.hf_token
+    )
     # Keep the filename the handler expects stable even if the source repo
     # bumps its own version suffix (e.g. -0.9 -> -1.0) later.
     expected = target / "ltx-2.3-22b-ic-lora-dubit.safetensors"

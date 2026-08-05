@@ -28,6 +28,7 @@ From a pod with the target volume attached:
 
 ```bash
 pip install huggingface_hub
+export HF_TOKEN=hf_...   # accept the Dub-It LoRA's terms first, see below
 python ltx-dub/scripts/download_models.py --target /runpod-volume
 ```
 
