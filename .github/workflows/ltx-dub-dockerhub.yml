@@ -3,7 +3,7 @@ name: Build LTX Dub
 on:
   push:
     branches:
-      - main
+      - master
     paths:
       - "ltx-dub/**"
       - ".github/workflows/ltx-dub-dockerhub.yml"
@@ -55,7 +55,7 @@ jobs:
             tags="${{ env.IMAGE_NAME }}:pr-${{ github.event.pull_request.number }}-${short_sha}"
           else
             tags="${{ env.IMAGE_NAME }}:sha-${short_sha}"
-            if [[ "${GITHUB_REF_NAME}" == "main" ]]; then
+            if [[ "${GITHUB_REF_NAME}" == "master" ]]; then
               tags="${tags},${{ env.IMAGE_NAME }}:latest"
             else
               safe_ref="$(printf '%s' "${GITHUB_REF_NAME}" | tr '/:@' '---')"
