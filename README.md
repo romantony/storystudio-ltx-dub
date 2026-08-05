@@ -40,7 +40,7 @@ adjust `download_models.py` if the pipeline expects a different layout.
 
 ### 2. Build and push the image
 
-Push to `main` and GitHub Actions builds + pushes to Docker Hub automatically
+Push to `master` and GitHub Actions builds + pushes to Docker Hub automatically
 (`.github/workflows/ltx-dub-dockerhub.yml`), same pattern as the other
 storystudio RunPod workers. Requires `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN`
 repo secrets.
@@ -57,9 +57,26 @@ docker push romantony/ltx-dub:local
 Create a serverless endpoint on the RTX PRO 6000 Blackwell pool, image
 `romantony/ltx-dub:latest`, network volume mounted at `/runpod-volume`, env vars:
 
-- `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL`
+**Required** (handler reads these via `os.environ[...]` — missing any of them
+crashes the container on cold start):
+- `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`
+
+**Effectively required** (default is silently wrong — `output_url` comes back
+malformed without `R2_PUBLIC_URL`, and uploads land in the wrong bucket without
+`R2_BUCKET_NAME`):
+- `R2_PUBLIC_URL` — public base URL for the R2 bucket
+- `R2_BUCKET_NAME` — defaults to `e2e-storystudio` if unset
+
+**Optional** (safe defaults already baked into the image):
 - `QUANTIZATION=fp8-scaled-mm` (default)
 - `OFFLOAD_MODE=none` (default — safe at 96GB; use `cpu` on smaller cards)
+- `MODEL_BASE=/runpod-volume` (default; only override for a non-standard mount path)
+- `LOG_LEVEL=INFO` (default)
+
+Also: if `Lightricks/LTX-2` or `Lightricks/LTX-2.3-22b-IC-LoRA-DubIt` are gated
+on Hugging Face, `download_models.py` (step 1) needs an `HF_TOKEN` env var to
+authenticate — not needed by the serverless worker itself, only the one-time
+volume population step.
 
 ## API
 
