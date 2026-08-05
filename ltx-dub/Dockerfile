@@ -25,7 +25,7 @@ RUN git clone --depth 1 --branch ${LTX2_REF} https://github.com/Lightricks/LTX-2
 WORKDIR /app/ltx-2
 RUN uv sync --frozen --no-group dev
 
-RUN /app/ltx-2/.venv/bin/pip install --no-cache-dir runpod boto3 huggingface_hub
+RUN uv pip install --no-cache-dir runpod boto3 huggingface_hub
 
 COPY src/handler.py /handler.py
 
