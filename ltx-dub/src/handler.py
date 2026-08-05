@@ -1,5 +1,6 @@
 import logging
 import os
+import subprocess
 import tempfile
 import time
 import urllib.request
@@ -109,6 +110,20 @@ def build_asset_key(category: str, asset_type: str, ext: str,
 def _guess_ext(url: str, default: str) -> str:
     ext = os.path.splitext(urlparse(url).path)[1]
     return ext if ext else default
+
+
+def _ensure_stereo_audio(path: str) -> str:
+    """LTX-2's audio VAE conv_in is hardcoded for 2-channel input (weight shape
+    [.., 2, ..]) — mono sources (e.g. single-speaker TTS output) fail with a
+    channel-count mismatch at encode time. Force stereo unconditionally; a
+    no-op cost for already-stereo sources."""
+    fd, out_path = tempfile.mkstemp(suffix=".wav")
+    os.close(fd)
+    subprocess.run(
+        ["ffmpeg", "-y", "-i", path, "-ac", "2", out_path],
+        check=True, capture_output=True,
+    )
+    return out_path
 
 
 def download_to_tmp(src: str, suffix: str) -> str:
@@ -289,7 +304,8 @@ def _run_image_audio_to_video(inp: Dict[str, Any], job: Dict[str, Any]) -> Dict[
 
     t0 = time.time()
     local_image = download_to_tmp(image_src, _guess_ext(image_src, ".jpg"))
-    local_audio = download_to_tmp(audio_src, _guess_ext(audio_src, ".mp3"))
+    local_audio_raw = download_to_tmp(audio_src, _guess_ext(audio_src, ".mp3"))
+    local_audio = _ensure_stereo_audio(local_audio_raw)
     try:
         tiling_config = TilingConfig.default()
         video_chunks_number = get_video_chunks_number(num_frames, tiling_config)
@@ -335,7 +351,7 @@ def _run_image_audio_to_video(inp: Dict[str, Any], job: Dict[str, Any]) -> Dict[
         )
         output_url = upload_video(out_path, key)
     finally:
-        for p in (local_image, local_audio, locals().get("out_path")):
+        for p in (local_image, local_audio_raw, local_audio, locals().get("out_path")):
             if p and os.path.exists(p):
                 os.remove(p)
 
