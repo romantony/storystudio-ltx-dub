@@ -27,16 +27,24 @@ pip install huggingface_hub
 python ltx-dub/scripts/download_models.py --target /runpod-volume
 ```
 
-This pulls (~30GB total in fp8):
-- `ltx-2-19b-distilled-fp8.safetensors` (distilled transformer, fp8)
-- `ltx-2-spatial-upscaler-x2-1.0.safetensors`
-- Gemma-3-12B text encoder + tokenizer (merged into `gemma-3-12b/`)
-- The Dub-It IC-LoRA from `Lightricks/LTX-2.3-22b-IC-LoRA-DubIt`
+This pulls ~79GB total:
+- `ltx-2-19b-distilled-fp8.safetensors` (distilled transformer, fp8) — 27GB
+- `ltx-2-spatial-upscaler-x2-1.0.safetensors` — 1GB
+- Gemma-3-12B text encoder + tokenizer, into `gemma-3-12b/` — 49GB
+- The Dub-It IC-LoRA from `Lightricks/LTX-2.3-22b-IC-LoRA-DubIt` — 2.5GB
 
-**Note:** the merged `gemma-3-12b/` layout is a best-effort guess at what
-`DubItPipeline`'s `--gemma-root` expects (a flat dir with both weights and
-tokenizer files). Verify this against the actual load error on first run —
-adjust `download_models.py` if the pipeline expects a different layout.
+Recommended volume size: **150GB** (covers the ~79GB of models plus headroom
+for temp files during inference and future model updates).
+
+**Note on the Gemma download:** `Lightricks/LTX-2`'s `text_encoder/` folder
+contains the Gemma-3-12B weights in two duplicate formats — a diffusers-style
+`diffusion_pytorch_model-*` set and a transformers-style `model-*` set.
+`DubItPipeline`'s loader (`GEMMA_LLM_KEY_OPS`) only recognizes the
+transformers-style keys, so `download_models.py` fetches only the `model-*`
+shards (~49GB) — pulling both would silently add ~52GB of unused weights.
+`gemma_root` keeps the repo's native `text_encoder/`/`tokenizer/` subfolders;
+the pipeline's loader finds files with a recursive glob, so no flattening is
+needed.
 
 ### 2. Build and push the image
 
