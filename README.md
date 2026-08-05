@@ -4,6 +4,10 @@ RunPod serverless worker wrapping LTX-2's `DubItPipeline` (re-voicing / dubbing 
 matched lip movements and speaker identity) — see
 [Lightricks/LTX-2](https://github.com/Lightricks/LTX-2), `packages/ltx-pipelines/src/ltx_pipelines/dubit.py`.
 
+Runs the **22B** checkpoint (`Lightricks/LTX-2.3` line), not the 19B one —
+the Dub-It IC-LoRA (`Lightricks/LTX-2.3-22b-IC-LoRA-DubIt`) is finetuned
+against `Lightricks/LTX-2.3`, and its weight shapes don't match the 19B model.
+
 Target GPU: **RTX PRO 6000 Blackwell (96GB)** — fits the fp8 checkpoint + Gemma-3-12B
 text encoder fully resident (`OFFLOAD_MODE=none`) and gets native FP8 tensor-core
 acceleration via `--quantization fp8-scaled-mm`.
@@ -27,13 +31,13 @@ pip install huggingface_hub
 python ltx-dub/scripts/download_models.py --target /runpod-volume
 ```
 
-This pulls ~79GB total:
-- `ltx-2-19b-distilled-fp8.safetensors` (distilled transformer, fp8) — 27GB
-- `ltx-2-spatial-upscaler-x2-1.0.safetensors` — 1GB
-- Gemma-3-12B text encoder + tokenizer, into `gemma-3-12b/` — 49GB
-- The Dub-It IC-LoRA from `Lightricks/LTX-2.3-22b-IC-LoRA-DubIt` — 2.5GB
+This pulls ~82GB total:
+- `ltx-2.3-22b-distilled-fp8.safetensors` (distilled transformer, fp8, from `Lightricks/LTX-2.3-fp8`) — 29.5GB
+- `ltx-2.3-spatial-upscaler-x2-1.1.safetensors` (from `Lightricks/LTX-2.3`) — 1GB
+- Gemma-3-12B text encoder + tokenizer, into `gemma-3-12b/` (from `Lightricks/LTX-2` — shared across the 19B/22B lines) — 49GB
+- The Dub-It IC-LoRA from `Lightricks/LTX-2.3-22b-IC-LoRA-DubIt` (**gated** — accept its terms on Hugging Face and set `HF_TOKEN` before running this script) — 2.5GB
 
-Recommended volume size: **150GB** (covers the ~79GB of models plus headroom
+Recommended volume size: **150GB** (covers the ~82GB of models plus headroom
 for temp files during inference and future model updates).
 
 **Note on the Gemma download:** `Lightricks/LTX-2`'s `text_encoder/` folder
@@ -81,10 +85,10 @@ malformed without `R2_PUBLIC_URL`, and uploads land in the wrong bucket without
 - `MODEL_BASE=/runpod-volume` (default; only override for a non-standard mount path)
 - `LOG_LEVEL=INFO` (default)
 
-Also: if `Lightricks/LTX-2` or `Lightricks/LTX-2.3-22b-IC-LoRA-DubIt` are gated
-on Hugging Face, `download_models.py` (step 1) needs an `HF_TOKEN` env var to
-authenticate — not needed by the serverless worker itself, only the one-time
-volume population step.
+Also: `Lightricks/LTX-2.3-22b-IC-LoRA-DubIt` is gated on Hugging Face —
+`download_models.py` (step 1) needs an `HF_TOKEN` env var (after accepting the
+repo's terms) to authenticate, or that download 401s. Not needed by the
+serverless worker itself, only the one-time volume population step.
 
 ## API
 

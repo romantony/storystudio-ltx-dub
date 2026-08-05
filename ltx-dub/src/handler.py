@@ -27,8 +27,12 @@ logging.basicConfig(
 LOGGER = logging.getLogger(__name__)
 
 MODEL_BASE = os.environ.get("MODEL_BASE", "/runpod-volume")
-DISTILLED_CHECKPOINT = os.path.join(MODEL_BASE, "ltx-2-19b-distilled-fp8.safetensors")
-SPATIAL_UPSAMPLER = os.path.join(MODEL_BASE, "ltx-2-spatial-upscaler-x2-1.0.safetensors")
+# The Dub-It IC-LoRA is finetuned against Lightricks/LTX-2.3 (22B) — its model
+# card lists base_model: Lightricks/LTX-2.3, not the 19B Lightricks/LTX-2 line.
+# Checkpoint and upsampler must come from the matching 2.3/22B releases or the
+# LoRA won't load (different transformer shapes).
+DISTILLED_CHECKPOINT = os.path.join(MODEL_BASE, "ltx-2.3-22b-distilled-fp8.safetensors")
+SPATIAL_UPSAMPLER = os.path.join(MODEL_BASE, "ltx-2.3-spatial-upscaler-x2-1.1.safetensors")
 GEMMA_ROOT = os.path.join(MODEL_BASE, "gemma-3-12b")
 DUBIT_LORA = os.path.join(MODEL_BASE, "ltx-2.3-22b-ic-lora-dubit.safetensors")
 
