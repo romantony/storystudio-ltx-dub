@@ -155,27 +155,33 @@ def handler(job: Dict[str, Any]) -> Dict[str, Any]:
             tiling_config = TilingConfig.default()
             video_chunks_number = get_video_chunks_number(_snap_frames_to_8k1(meta.frames), tiling_config)
 
-            video, audio = pipe(
-                prompt=prompt,
-                seed=seed,
-                height=int(height),
-                width=int(width),
-                images=[],
-                reference_video_path=local_video,
-                reference_strength=reference_strength,
-                tiling_config=tiling_config,
-                enhance_prompt=enhance_prompt,
-            )
-
             out_fd, out_path = tempfile.mkstemp(suffix=".mp4")
             os.close(out_fd)
-            encode_video(
-                video=video,
-                fps=int(meta.fps),
-                audio=audio,
-                output_path=out_path,
-                video_chunks_number=video_chunks_number,
-            )
+            # `video` is a lazy generator — the VAE decode only runs once encode_video
+            # iterates it. DubItPipeline.__call__ has its own @torch.inference_mode(),
+            # but that scope exits as soon as pipe(...) returns, before encode_video
+            # runs. Wrapping both calls in one inference_mode block (matching LTX-2's
+            # own dubit.py main()) keeps the decode inside inference mode too —
+            # otherwise it fails with "Inference tensors do not track version counter."
+            with torch.inference_mode():
+                video, audio = pipe(
+                    prompt=prompt,
+                    seed=seed,
+                    height=int(height),
+                    width=int(width),
+                    images=[],
+                    reference_video_path=local_video,
+                    reference_strength=reference_strength,
+                    tiling_config=tiling_config,
+                    enhance_prompt=enhance_prompt,
+                )
+                encode_video(
+                    video=video,
+                    fps=int(meta.fps),
+                    audio=audio,
+                    output_path=out_path,
+                    video_chunks_number=video_chunks_number,
+                )
 
             gen_time_s = round(time.time() - t0, 1)
             LOGGER.info("Dub completed in %.1fs", gen_time_s)
