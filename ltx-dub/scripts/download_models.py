@@ -5,7 +5,7 @@ before pointing the serverless worker at it:
 
     python scripts/download_models.py --target /runpod-volume
 
-Total download: ~82GB. Every file is fetched with hf_hub_download(local_dir=...),
+Total download: ~119GB. Every file is fetched with hf_hub_download(local_dir=...),
 which writes straight to the target directory without going through the
 HF_HOME cache, so nothing is duplicated on disk.
 
@@ -14,6 +14,13 @@ line, not Lightricks/LTX-2 (19B): the Dub-It IC-LoRA's model card lists
 base_model: Lightricks/LTX-2.3, and a LoRA finetuned against the 22B
 transformer won't have matching shapes against the 19B one. The Gemma-3-12B
 text encoder is shared across both lines and still comes from Lightricks/LTX-2.
+
+Also pulls the "dev" (non-distilled) 22B checkpoint and the separate
+distilled LoRA-384, needed by A2VidPipelineTwoStage (image+audio-to-video):
+its stage 1 runs full multi-step CFG-guided sampling, so it needs the
+non-distilled checkpoint, with the distilled LoRA applied only in stage 2
+for speed — LTX-2's standard two-stage pattern. DubItPipeline is the one
+pipeline that needs neither of these two extra files.
 
 Only the transformers-format Gemma-3-12B shards (text_encoder/model-*.safetensors)
 are pulled, not the diffusion_pytorch_model-* duplicate that also lives in the
@@ -39,7 +46,7 @@ HF_TOKEN = os.environ.get("HF_TOKEN")
 
 GEMMA_REPO = "Lightricks/LTX-2"
 CHECKPOINT_REPO = "Lightricks/LTX-2.3-fp8"
-UPSCALER_REPO = "Lightricks/LTX-2.3"
+LTX_2_3_REPO = "Lightricks/LTX-2.3"
 DUBIT_LORA_REPO = "Lightricks/LTX-2.3-22b-IC-LoRA-DubIt"
 
 GEMMA_TEXT_ENCODER_SHARDS = [f"text_encoder/model-{i:05d}-of-00011.safetensors" for i in range(1, 12)]
@@ -79,7 +86,15 @@ def main() -> None:
 
     print("Downloading spatial upscaler (~1GB)...")
     hf_hub_download(
-        UPSCALER_REPO, "ltx-2.3-spatial-upscaler-x2-1.1.safetensors", local_dir=target, token=args.hf_token
+        LTX_2_3_REPO, "ltx-2.3-spatial-upscaler-x2-1.1.safetensors", local_dir=target, token=args.hf_token
+    )
+
+    print("Downloading dev fp8 checkpoint for image+audio-to-video (22B, ~29.1GB)...")
+    hf_hub_download(CHECKPOINT_REPO, "ltx-2.3-22b-dev-fp8.safetensors", local_dir=target, token=args.hf_token)
+
+    print("Downloading distilled LoRA-384 for image+audio-to-video stage 2 (~7.6GB)...")
+    hf_hub_download(
+        LTX_2_3_REPO, "ltx-2.3-22b-distilled-lora-384-1.1.safetensors", local_dir=target, token=args.hf_token
     )
 
     print("Downloading Gemma-3-12B text encoder + tokenizer (~49GB)...")
